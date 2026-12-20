@@ -250,3 +250,39 @@ def test_a_states_route_is_queued_from_the_map(api):
     assert item["states"] == {"destination": ["IN", "OH"]}
     assert post(api, "/api/route", origin="FL", destination="",
                 states={"destination": ["ZZ"]}).status == 400
+
+
+def test_menu_reads_feed_once_until_it_changes(api, tmp_path, monkeypatch):
+    path = tmp_path / loads_feed.FEED_NAME
+    path.write_bytes(b'{"at":1,"lane":"A"}\n{"at":2,"lane":"\xd0')
+    calls = []
+    read = loads_feed._read
+
+    def counted(target, limit):
+        calls.append(target)
+        return read(target, limit)
+
+    monkeypatch.setattr(loads_feed, "_read", counted)
+    assert api._recent() == [{"at": 1, "lane": "A"}]
+    api._recent()[0]["lane"] = "edited"
+    assert api._recent("A")[0]["at"] == 1
+    api._stats()
+    api._routes()
+    assert calls == [path]
+    with path.open("ab") as stream:
+        stream.write(b'\x90"}\n')
+    assert [item["at"] for item in api._recent()] == [2, 1]
+    assert len(calls) == 2
+    path.unlink()
+    assert api._recent() == []
+    loads_feed.add(path, {"at": 3})
+    assert api._recent() == [{"at": 3}]
+
+
+def test_bad_timestamp_and_unicode_separator_do_not_break_routes(tmp_path):
+    path = tmp_path / loads_feed.FEED_NAME
+    loads_feed.add(path, {"at": "bad", "lane": "A"})
+    loads_feed.add(path, {"at": 5, "lane": "A", "note": "one\u2028two"})
+    assert loads_feed.lane_counts(loads_feed.read(path), since=4) == {
+        "A": {"total": 1, "today": 1, "last": 5}}
+    assert loads_feed.read(path, limit=0) == []

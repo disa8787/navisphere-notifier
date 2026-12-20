@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
+import threading
 import time
 from pathlib import Path
 
@@ -39,6 +41,7 @@ def entry_of(load: Load, note: str = "", *, why: str = "new",
         "miles": clean(load.miles),
         "weight": clean(load.weight),
         "equipment": clean(load.equipment),
+        "commodity": clean(load.commodity),
         "booking": clean(load.booking) or clean(load.tag),
         "hot": bool(load.hot),
         "lane": clean(load.lane),
@@ -63,21 +66,55 @@ def add(path: Path, entry: dict) -> None:
 
 def read(path: Path, *, limit: int = 200) -> list[dict]:
     """Последние грузы, свежие сверху. Оборванные строки пропускаются."""
+    if limit <= 0:
+        return []
     try:
-        lines = Path(path).read_text(encoding="utf-8").splitlines()
+        return _read(Path(path), limit)
     except OSError:
         return []
-    entries: list[dict] = []
-    for line in reversed(lines):
+
+
+def _read(path: Path, limit: int) -> list[dict]:
+    # Делим только по LF. Повреждённый UTF-8 в конце не скрывает всю историю.
+    entries = []
+    for line in reversed(path.read_bytes().split(b"\n")):
+        if not line:
+            continue
         try:
-            item = json.loads(line)
+            item = json.loads(line.decode("utf-8"))
         except ValueError:
             continue
         if isinstance(item, dict):
             entries.append(item)
-        if len(entries) >= limit:
-            break
+            if len(entries) == limit:
+                break
     return entries
+
+
+class Snapshot:
+    """Один снимок на сервер меню для ленты, счётчиков и статистики."""
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
+        self._lock = threading.Lock()
+        self._key = None
+        self._entries: list[dict] = []
+
+    def get(self, path: Path) -> list[dict]:
+        """Внутренние данные только для чтения. При ошибке повторим на следующем запросе."""
+        with self._lock:
+            try:
+                info = path.stat()
+                key = (path, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns,
+                       info.st_ctime_ns)
+                if key != self._key:
+                    self._entries = _read(path, self._limit)
+                    self._key = key
+                return self._entries
+            except OSError:
+                self._key = None
+                self._entries = []
+                return []
 
 
 def of_lane(path: Path, lane: str, *, limit: int = 200) -> list[dict]:
@@ -94,7 +131,12 @@ def lane_counts(entries: list[dict], *, since: float) -> dict[str, dict]:
         name = str(entry.get("lane") or "")
         if not name:
             continue
-        at = float(entry.get("at") or 0)
+        try:
+            at = float(entry.get("at") or 0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not math.isfinite(at):
+            continue
         item = counts.setdefault(name, {"total": 0, "today": 0, "last": 0.0})
         item["total"] += 1
         item["today"] += at >= since
@@ -103,7 +145,7 @@ def lane_counts(entries: list[dict], *, since: float) -> dict[str, dict]:
 
 
 def _trim(target: Path) -> None:
-    lines = target.read_text(encoding="utf-8").splitlines()[-KEEP_LINES:]
+    lines = target.read_bytes().splitlines()[-KEEP_LINES:]
     temporary = target.with_suffix(target.suffix + ".tmp")
-    temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    temporary.write_bytes(b"\n".join(lines) + b"\n")
     os.replace(temporary, target)

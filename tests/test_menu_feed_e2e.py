@@ -166,3 +166,71 @@ def test_ctrl_f_jumps_to_the_search_from_any_tab(view):
 
     expect(page.locator("#feed-search")).to_be_focused()
     assert view.errors == []
+
+
+def test_hot_filter_rpm_order_and_reset_on_mobile(view):
+    page = view.open()
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(cards(page)).to_have_count(3)
+    page.get_by_text("Только высокая ставка", exact=True).click()
+    expect(cards(page)).to_have_count(1)
+    page.get_by_text("Сбросить всё", exact=True).click()
+    expect(cards(page)).to_have_count(3)
+    page.get_by_text("Сначала выше $/mi", exact=True).click()
+    expect(cards(page).first.locator(".price b")).to_have_text("$2,900")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    assert not view.errors
+
+
+def test_search_reaches_beyond_first_120_and_more_reveals_all(view, tmp_path):
+    (tmp_path / "recent_loads.jsonl").write_text("".join(
+        json.dumps({**FEED[0], "load_id": f"item-{i}", "rpm": 200 - i}) + "\n"
+        for i in range(125)), encoding="utf-8")
+    page = view.open()
+    expect(cards(page)).to_have_count(40)
+    page.get_by_text("Сначала выше $/mi", exact=True).click()
+    expect(cards(page).first.locator(".rpm")).to_have_text("$200.00/mi")
+    page.get_by_text("Сбросить всё", exact=True).click()
+    for count in (80, 120, 125):
+        page.get_by_text("Показать ещё", exact=False).first.click()
+        expect(cards(page)).to_have_count(count)
+    page.locator("#feed-search").fill("item-0 Dallas")
+    expect(cards(page)).to_have_count(1)
+    assert not view.errors
+
+
+def test_out_of_order_route_replies_do_not_replace_the_selection(view):
+    page = view.open()
+    expect(cards(page)).to_have_count(3)
+    delayed = []
+    page.route("**/api/loads?*", lambda route: delayed.append(route)
+               if route.request.post_data_json["lane"] == FEED[0]["lane"] else route.continue_())
+    picker = page.locator("#tab-loads .route-pick")
+    with page.expect_request("**/api/loads?*"):
+        picker.select_option(FEED[0]["lane"])
+    picker.select_option(FEED[1]["lane"])
+    expect(cards(page)).to_have_count(1)
+    with page.expect_response("**/api/loads?*"):
+        delayed[0].fulfill(json={"loads": [FEED[0]]})
+    expect(picker).to_have_value(FEED[1]["lane"])
+    expect(cards(page).first.locator(".route")).to_contain_text("Lake Station")
+    assert not view.errors
+
+
+def test_slow_statistics_do_not_block_cards_or_reset(view):
+    page = view.open()
+    expect(cards(page)).to_have_count(3)
+    held = []
+    page.route("**/api/stats?*", lambda route: held.append(route))
+    page.reload()
+    expect(cards(page)).to_have_count(3)
+    picker = page.locator("#tab-loads .route-pick")
+    picker.select_option(FEED[0]["lane"])
+    expect(cards(page)).to_have_count(1)
+    page.get_by_text("Сбросить всё", exact=True).click()
+    expect(cards(page)).to_have_count(3)
+    expect(picker).to_have_value("")
+    assert held
+    for route in held:
+        route.abort()
+    assert not view.errors

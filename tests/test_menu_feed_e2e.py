@@ -234,3 +234,21 @@ def test_slow_statistics_do_not_block_cards_or_reset(view):
     for route in held:
         route.abort()
     assert not view.errors
+
+
+def test_favorite_and_copy_trip(view):
+    page = view.open()
+    expect(cards(page)).to_have_count(3)
+    cards(page).first.locator(".star").click()
+    page.reload()
+    page.get_by_text("★ Избранное", exact=True).click()
+    expect(cards(page)).to_have_count(1)
+    cards(page).first.get_by_text("Копировать рейс").click()
+    expect(page.locator("#toast")).to_contain_text("Данные рейса скопированы")
+    copied = page.evaluate("navigator.clipboard.readText()")
+    assert "Dallas" in copied and "$2,900" in copied and "582114307" in copied
+    cards(page).first.locator(".star").click()
+    expect(cards(page)).to_have_count(0)
+    page.get_by_text("Сбросить всё", exact=True).click()
+    expect(cards(page)).to_have_count(3)
+    assert not view.errors

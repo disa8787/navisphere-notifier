@@ -77,7 +77,8 @@ def main() -> int:
     if code:
         return code
     print("Собрано:", built(root))
-    print("Положено:", install(root, desktop()))
+    if "--local" not in sys.argv[1:]:
+        print("Положено:", install(root, desktop()))
     return 0
 
 

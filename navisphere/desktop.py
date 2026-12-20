@@ -92,8 +92,9 @@ def build_server(root: Path, *, bot=None) -> MenuServer:
     :param bot: чем управлять кнопками «Бот» (по умолчанию — фоновый бот `bot_control`).
     """
     load_env_file(root)
-    search = Path(os.environ.get("SEARCH_CONFIG_PATH") or "search.json")
-    search = search if search.is_absolute() else root / search
+    from .app.recovery import search_path
+
+    search = search_path(root)
     seen = Path(os.environ.get("SEEN_STORE_PATH") or "seen_loads.json")
     seen = seen if seen.is_absolute() else root / seen
     status = seen.with_name("status.json")

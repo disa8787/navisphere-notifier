@@ -367,6 +367,32 @@ SCRIPT = r"""(function () {
   let statsSign = "";
   let loadedRoute = "";
   let hotOnly = false;
+  let starredOnly = false;
+  const starKey = "109-starred-loads";
+  const stars = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(starKey) || "[]");
+    if (Array.isArray(saved)) saved.slice(-500).forEach(key => stars.add(key));
+  } catch (e) {}
+  const loadKey = item => JSON.stringify([item.slug || item.board, item.load_id || item.at]);
+  function toggleStar(item, button) {
+    const id = loadKey(item);
+    if (stars.has(id)) stars.delete(id);
+    else stars.add(id);
+    if (stars.size > 500) stars.delete(stars.values().next().value);
+    try { localStorage.setItem(starKey, JSON.stringify([...stars])); }
+    catch (e) { toast("Отметка доступна до закрытия окна", true); }
+    button.textContent = stars.has(id) ? "★" : "☆";
+    button.setAttribute("aria-pressed", String(stars.has(id)));
+    if (starredOnly || current !== "loads") drawFeed();
+  }
+  function copyLoad(item) {
+    const summary = [item.board, item.load_id && "#" + item.load_id,
+      [item.origin, item.destination].filter(Boolean).join(" → "),
+      [item.pickup, item.delivery].filter(Boolean).join(" → "),
+      item.rate, item.miles && item.miles + " mi", ...extras(item)].filter(Boolean).join(" · ");
+    return copyText(summary, "Данные рейса скопированы");
+  }
   let byRpm = false;
   const PAGE_SIZE = 40;
   let visibleCount = PAGE_SIZE;
@@ -427,7 +453,7 @@ SCRIPT = r"""(function () {
     loaders.loads().catch((error) => toast(error.message, true));
   }
   function resetFeed() {
-    hotOnly = byRpm = false;
+    starredOnly = hotOnly = byRpm = false;
     feedFilter = feedQuery = "";
     loadsView.search.value = "";
     visibleCount = PAGE_SIZE;
@@ -450,8 +476,16 @@ SCRIPT = r"""(function () {
       } });
     const view = { search, info: h("div", { class: "loads-info" }), title: h("div", { class: "title" }),
                    controls: h("div", { class: "feed-controls" }), list: h("div", { class: "card feed" }) };
+    const refresh = h("button", { type: "button", class: "btn", text: "↻ Обновить",
+      title: "Обновить ленту и состояние бота", onclick: async () => {
+        refresh.disabled = true;
+        refresh.textContent = "Обновляю…";
+        try { await Promise.all([refreshState(), loaders.loads()]); toast("Лента обновлена"); }
+        catch (error) { toast(error.message, true); }
+        finally { refresh.disabled = false; refresh.textContent = "↻ Обновить"; }
+      } });
     view.root = h("div", { class: "loads-view" }, view.info,
-      h("div", { class: "loads-feed" }, view.title,
+      h("div", { class: "loads-feed" }, h("div", { class: "feed-heading" }, view.title, refresh),
         h("div", { class: "feed-bar" },
           h("label", { class: "search-box", title: "Поиск по ленте · Ctrl+F" }, svg(ICON_SEARCH), search),
           view.controls),
@@ -489,6 +523,7 @@ SCRIPT = r"""(function () {
       class: "chip" + (on ? " on" : ""), "aria-pressed": String(on), text: label,
       onclick: () => { action(); visibleCount = PAGE_SIZE; drawControls(); drawFeed(); } });
     const tools = h("div", { class: "chips" },
+      toggle("★ Избранное", starredOnly, () => { starredOnly = !starredOnly; }),
       toggle("Только высокая ставка", hotOnly, () => { hotOnly = !hotOnly; }),
       toggle("Сначала выше $/mi", byRpm, () => { byRpm = !byRpm; }),
       h("button", { type: "button", class: "chip", text: "Сбросить всё", onclick: resetFeed }));
@@ -504,6 +539,7 @@ SCRIPT = r"""(function () {
     const query = feedQuery.trim().toLowerCase();
     const words = query.split(/\s+/).filter(Boolean);
     const shown = feed.filter((item) => {
+      if (starredOnly && !stars.has(loadKey(item))) return false;
       if ((hotOnly && !item.hot) || (feedFilter && item.board !== feedFilter)) return false;
       if (!words.length) return true;
       if (!searchText.has(item)) searchText.set(item, haystack(item));
@@ -518,6 +554,7 @@ SCRIPT = r"""(function () {
       ? shown.slice(0, visibleCount).map((item) => loadCard(item, now, !feedRoute))
       : [h("div", { class: "empty" },
           h("div", { text: words.length ? "Ничего не нашлось по «" + feedQuery.trim() + "»"
+            : starredOnly ? "Среди этих грузов нет избранных. Нажмите ☆ в карточке рейса."
             : hotOnly ? "Нет грузов с высокой ставкой"
             : feed.length ? "По этой бирже грузов нет"
             : feedRoute ? "По этому маршруту бот ещё ничего не присылал"
@@ -558,6 +595,9 @@ SCRIPT = r"""(function () {
     const facts = extras(item);
     return h("div", { class: "load" + (item.hot ? " hot" : "") + (age < FRESH_SECONDS ? " fresh" : "") },
       h("div", { class: "head" },
+        h("button", { class: "star", type: "button", "aria-label": "В избранное " + (item.load_id || ""),
+          title: "Отметить груз в ленте", "aria-pressed": String(stars.has(loadKey(item))),
+          text: stars.has(loadKey(item)) ? "★" : "☆", onclick: e => toggleStar(item, e.currentTarget) }),
         h("span", { class: "tag", style: "background:" + tone(item.board), text: short(item.board) }),
         age < FRESH_SECONDS ? h("span", { class: "pill new", text: "новый" }) : null,
         item.hot ? h("span", { class: "pill hot", text: "🔥 высокая ставка" }) : null,
@@ -574,13 +614,15 @@ SCRIPT = r"""(function () {
           h("b", { class: "num", text: item.rate || "—" }),
           rpm ? h("span", { class: "num rpm", text: "$" + rpm.toFixed(2) + "/mi" }) : null,
           item.miles ? h("span", { class: "num", text: item.miles + " mi" }) : null)),
-      item.url || item.load_id ? h("div", { class: "acts" },
+      h("div", { class: "acts" },
+        h("button", { type: "button", class: "act", text: "Копировать рейс",
+          onclick: () => copyLoad(item) }),
         item.url ? h("a", { class: "act primary", href: item.url, target: "_blank", rel: "noopener",
                             text: "Открыть груз ↗" }) : null,
         item.load_id ? h("button", { type: "button", class: "act", title: "Скопировать номер груза",
           "aria-label": "Скопировать номер " + item.load_id,
           onclick: () => copyText(String(item.load_id), "Номер " + item.load_id + " скопирован") },
-          svg(ICON_COPY), h("span", { class: "num", text: "№ " + item.load_id })) : null) : null);
+          svg(ICON_COPY), h("span", { class: "num", text: "№ " + item.load_id })) : null));
   }
   // Карточка бота: видно, что он делает прямо сейчас.
   const ICON_SEARCH = '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>';

@@ -496,4 +496,40 @@ STYLE = r"""
     animation: none !important; transition: none !important; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
+
+  /* Рабочая панель и карточки рейсов */
+  :root[data-theme=dark] { --bg:#0b111d; --solid:#131e2e; --glass:rgba(19,30,46,.92);
+    --sep:#28384d; --wall-alpha:.16; --muted:#a9bbd0; --good:#65dfc4; --shadow:none; }
+  .feed-heading { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:12px 0; }
+  .feed-heading .title { margin:0; letter-spacing:.03em; }
+  .feed-heading .btn { flex:none; font-size:.84rem; }
+  .star { background:transparent; border:0; color:var(--muted); cursor:pointer; font-size:23px;
+          line-height:1; padding:3px; }
+  .star[aria-pressed=true], .star:hover { color:var(--warn); }
+  .star:focus-visible { outline:2px solid var(--accent); }
+  .feed-controls .chips { max-width:100%; }
+  .loads-feed { min-width:0; }
+  .load .fact { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+  .load .act { min-height:32px; border-radius:9px; }
+  .card.feed { overflow:visible; background:none; border:none; box-shadow:none;
+    backdrop-filter:none; -webkit-backdrop-filter:none; }
+  .feed .load { background:var(--glass); border-radius:15px; margin-bottom:10px; border:1px solid var(--edge); }
+  .feed .load.fresh { border-left:3px solid var(--accent); }
+  .feed .load.fresh::after,.feed .load + .load::before { display:none; }
+  .feed .load:hover { border-color:var(--accent); }
+  @media(min-width:900px) {
+    .tabs button { padding:10px; gap:12px; }
+    .tabs { gap:4px; }
+    .tabs button.on { background:var(--accent-soft); color:var(--text); box-shadow:inset 3px 0 var(--accent); }
+    .tabs .tile,.tabs button.on .tile { background:transparent!important; color:var(--muted); box-shadow:none; }
+    .tabs button.on .tile { color:var(--accent); }
+    .tabs .tile svg { width:19px; height:19px; }
+    .page-head h2 { font-size:1.8rem; }
+    .page-head p { margin-bottom:18px; }
+    main { padding:20px 30px 50px; }
+    .feed-bar { padding:14px; border:1px solid var(--edge); background:var(--glass); border-radius:14px; }
+    .feed-controls .chip { border-radius:8px; }
+    .card,.hero { border-radius:15px; }
+    .toast { max-width:min(480px,80vw); overflow-wrap:anywhere; border-radius:12px; }
+  }
 """

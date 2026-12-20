@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 import clr
 
-from . import shell_ui, tab_sleep, tabs_model
+from . import recovery, shell_ui, tab_sleep, tabs_model
 from .bridge import Bridge
 from .cookies import KEEP_DAYS, SessionCookieKeeper
 from .desktop_alerts import FeedTail, alert_of
@@ -46,7 +46,7 @@ clr.AddReference(str(webview_lib() / "Microsoft.Web.WebView2.Core.dll"))
 clr.AddReference(str(webview_lib() / "Microsoft.Web.WebView2.WinForms.dll"))
 
 import System.Windows.Forms as WinForms  # noqa: E402
-from System import DateTime  # noqa: E402
+from System import Action, DateTime  # noqa: E402
 from System.Drawing import Color, Icon, SystemIcons  # noqa: E402
 from Microsoft.Web.WebView2.Core import (  # noqa: E402
     CoreWebView2BrowsingDataKinds, CoreWebView2MemoryUsageTargetLevel)
@@ -108,7 +108,9 @@ class Window:
         self.panel_url = panel_url
         self.bridge = bridge
         self.supervisor = supervisor
-        self.search_path = root / "search.json"
+        self.search_path = recovery.search_path(root)
+        self.setting_up = not self.search_path.is_file()
+        self.suggested = recovery.candidate(root, self.search_path) if self.setting_up else None
         self.status_path = root / "status.json"
         self.tabs_path = home / "tabs.json"
         self.history = History(home / "history.jsonl")
@@ -185,7 +187,8 @@ class Window:
         self.stack.Controls.Add(self.panel)
 
         self._build_tray(icon)
-        self._load_boards()
+        if not self.setting_up:
+            self._load_boards()
         self.tabs.ensure_boards(self._boards)
         self.tabs.ensure_lanes(self._boards)
         # Сразу — вкладки бирж; вкладки направлений следом по одной (если сна нет).
@@ -248,7 +251,7 @@ class Window:
         core.NavigationStarting += self._panel_navigation
         core.NavigationCompleted += self._panel_loaded
         core.NewWindowRequested += self._panel_new_window
-        core.NavigateToString(shell_ui.OFFLINE)
+        core.NavigateToString(recovery.PAGE if self.setting_up else shell_ui.OFFLINE)
 
     # ------------------------------------------------------------- вкладки
 
@@ -453,6 +456,9 @@ class Window:
                 return
 
     def set_mode(self, mode: str) -> None:
+        if mode == BROWSER_MODE and not self.tabs.get(self.tabs.active):
+            self.open_tab(tabs_model.BLANK)
+            return
         self.mode = mode if mode == PANEL_MODE else BROWSER_MODE
         height = TOP_HEIGHT if self.mode == PANEL_MODE else TOP_HEIGHT + TABS_HEIGHT
         self.shell.Height = self._px(height)
@@ -503,6 +509,13 @@ class Window:
 
     @guarded
     def _panel_message(self, _sender, args) -> None:
+        if self.setting_up:
+            if str(args.Source) == "about:blank":
+                message = _message_of(args)
+                if message.get("type") == "setup":
+                    # Открываем диалог после выхода из обработчика WebView2.
+                    self.form.BeginInvoke(Action(lambda: self._setup(message.get("action"))))
+            return
         if not str(args.Source or "").startswith(self._panel_base()):
             return                      # с чужой страницы окно команд не принимает
         message = _message_of(args)
@@ -522,6 +535,40 @@ class Window:
         elif kind == "browser.restart":
             self.restart_browser()
             self._reply({"type": "done", "text": "Браузер перезапускается"})
+
+    @guarded
+    def _setup(self, action: str) -> None:
+        if not self.setting_up:
+            return
+        source = None
+        if action == "choose":
+            dialog = WinForms.OpenFileDialog()
+            try:
+                dialog.Filter = "Настройки поиска (*.json)|*.json"
+                dialog.Title = "Выберите search.json или резервную копию"
+                dialog.RestoreDirectory = True
+                if dialog.ShowDialog(self.form) == WinForms.DialogResult.OK:
+                    source = Path(str(dialog.FileName))
+                else:
+                    action = "ready"
+            finally:
+                dialog.Dispose()
+        elif action == "restore":
+            source = self.suggested
+        note = ""
+        if action in ("choose", "restore", "check"):
+            note = recovery.recover(source, self.search_path)
+            if not note:
+                self.setting_up = False
+                self._boards_at = 0
+                self._refresh_boards()
+                self.supervisor.start()
+                self._panel_tried = 0
+                self._retry_panel()
+                self.dirty = True
+                return
+        self._reply({"target": str(self.search_path), "found": str(self.suggested or ""),
+                     "note": note})
 
     def _open_from_panel(self, url: str) -> None:
         if urlsplit(url).scheme in ("http", "https"):
@@ -814,6 +861,8 @@ class Window:
             tabs_model.save(self.tabs_path, self.tabs, self._boards)
 
     def _refresh_boards(self) -> None:
+        if self.setting_up:
+            return
         moment = time.monotonic()
         if moment - self._boards_at < BOARDS_EVERY_SECONDS:
             return
@@ -843,7 +892,7 @@ class Window:
 
     def _retry_panel(self) -> None:
         moment = time.monotonic()
-        if self._panel_ok or moment - self._panel_tried < PANEL_RETRY_SECONDS:
+        if self.setting_up or self._panel_ok or moment - self._panel_tried < PANEL_RETRY_SECONDS:
             return
         self._panel_tried = moment
         core = self.panel.CoreWebView2
@@ -862,7 +911,8 @@ class Window:
             return
         self.dirty = False
         active = self._active_core()
-        bot = describe(self.engine, load_status(self.status_path))
+        bot = ({"level": "warn", "text": "Нужны маршруты"} if self.setting_up
+               else describe(self.engine, load_status(self.status_path)))
         core.PostWebMessageAsJson(json.dumps({
             "type": "state", "mode": self.mode, "tabs": self.tabs.state(awake=self.views),
             "url": (self.tabs.get(self.tabs.active).url if self.tabs.get(self.tabs.active) else ""),
@@ -917,7 +967,8 @@ class Window:
 
     def run(self) -> None:
         self.supervisor.on_state = self.set_engine
-        self.supervisor.start()
+        if not self.setting_up:
+            self.supervisor.start()
         WinForms.Application.Run(self.form)
 
 

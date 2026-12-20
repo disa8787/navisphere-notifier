@@ -80,6 +80,19 @@ box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
 cursor:pointer;line-height:1;flex:none}
 .tab .x:hover{background:var(--fill2);color:var(--text)}
 #plus{width:28px;height:28px;font-size:18px}
+body{background:#101a29;--accent:#66ddc4;--fill:#1d2b3e;--fill2:#283c52}
+.brand i{background:#197964;box-shadow:none}
+.modes button.on,.tab.on{background:#224b4c;color:#adffec;box-shadow:none}
+#status,#address,.tab{border-radius:8px}
+#status{max-width:24vw}#status-text{overflow:hidden;text-overflow:ellipsis}
+#strip{display:flex;align-items:center;height:36px;border-top:1px solid var(--line);padding:0 7px;gap:4px}
+body.panel #strip,[hidden]{display:none!important}
+#tabs{overflow-x:auto;scrollbar-width:none;border:0;flex:1;min-width:0;padding:0;height:34px}
+.tab{min-width:136px;max-width:190px}
+#find{width:clamp(105px,15vw,190px);background:var(--fill);color:white;border:0;border-radius:7px;
+padding:6px 10px;user-select:text;font:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:850px){.brand{display:none}.modes button{padding:5px 8px}.row{gap:3px;padding:0 4px}}
 </style></head>
 <body class="panel">
 <div id="top" class="row">
@@ -94,11 +107,16 @@ cursor:pointer;line-height:1;flex:none}
   <div class="spacer"></div>
   <div id="status" title=""><span id="dot"></span><span id="status-text">Запуск…</span></div>
 </div>
+<div id="strip">
+<input id="find" type="search" placeholder="Найти вкладку" aria-label="Найти вкладку">
+<button id="prev" class="icon" title="Вкладки левее">‹</button>
 <div id="tabs" class="row"></div>
+<button id="next" class="icon" title="Вкладки правее">›</button>
+<button id="plus" class="icon" title="Новая вкладка">+</button></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const post = (type, data) => chrome.webview.postMessage({type, ...(data || {})});
-let editing = false;
+let editing = false, currentUrl = '';
 
 function tabNode(tab) {
   const node = document.createElement('div');
@@ -125,26 +143,61 @@ function tabNode(tab) {
     close.onclick = (event) => { event.stopPropagation(); post('tab.close', {id: tab.id}); };
     node.append(close);
   }
-  node.onclick = () => post('tab.select', {id: tab.id});
+  node.tabIndex = 0;
+  node.setAttribute('role','tab');
+  node.setAttribute('aria-selected',String(tab.active));
+  node.onclick = () => {
+    $('find').value = '';
+    filterTabs();
+    post('tab.select', {id: tab.id});
+  };
+  node.onkeydown = e => {
+    if (e.target === node && ['Enter',' '].includes(e.key)) { e.preventDefault(); node.click(); }
+  };
   return node;
 }
 
+let lastTabs = '', activeId = null;
+function filterTabs() {
+  const query = $('find').value.trim().toLowerCase();
+  let count = 0;
+  for (const tab of $('tabs').children) {
+    tab.hidden = !tab.querySelector('.name').textContent.toLowerCase().includes(query);
+    if (!tab.hidden) count++;
+  }
+  $('find').title = 'Вкладок: ' + count;
+}
+$('find').oninput = filterTabs;
+$('find').onkeydown = e => {
+  if (e.key === 'Enter') $('tabs').querySelector('.tab:not([hidden])')?.click();
+  if (e.key === 'Escape') { $('find').value = ''; filterTabs(); }
+};
+$('prev').onclick = () => $('tabs').scrollBy(-300,0);
+$('next').onclick = () => $('tabs').scrollBy(300,0);
+$('plus').onclick = () => post('tab.new');
+$('tabs').onwheel = e => { if (e.deltaY) { e.preventDefault(); $('tabs').scrollLeft += e.deltaY; } };
 function render(state) {
   document.body.className = state.mode === 'panel' ? 'panel' : 'browser';
   $('m-panel').classList.toggle('on', state.mode === 'panel');
   $('m-browser').classList.toggle('on', state.mode !== 'panel');
   const strip = $('tabs');
-  strip.replaceChildren(...state.tabs.map(tabNode));
-  const plus = document.createElement('button');
-  plus.className = 'icon';
-  plus.id = 'plus';
-  plus.textContent = '+';
-  plus.title = 'Новая вкладка';
-  plus.onclick = () => post('tab.new');
-  strip.append(plus);
+  const signature = JSON.stringify(state.tabs);
+  if (signature !== lastTabs) {
+    lastTabs = signature;
+    strip.replaceChildren(...state.tabs.map(tabNode));
+    filterTabs();
+  }
+  const selected = state.mode === 'panel' ? null : state.tabs.find(tab => tab.active)?.id;
+  if (selected !== activeId) {
+    activeId = selected;
+    $('find').value = '';
+    filterTabs();
+    strip.querySelector('.on')?.scrollIntoView({inline:'nearest',block:'nearest'});
+  }
   $('back').disabled = !state.canBack;
   $('forward').disabled = !state.canForward;
-  if (!editing) $('address').value = state.url === 'about:blank' ? '' : (state.url || '');
+  currentUrl = state.url === 'about:blank' ? '' : (state.url || '');
+  if (!editing) $('address').value = currentUrl;
   $('dot').className = state.bot.level;
   $('status-text').textContent = state.bot.text;
   const slug = state.bot.slug || '';
@@ -169,6 +222,7 @@ $('address').onkeydown = (event) => {
     post('nav', {url: event.target.value});
     event.target.blur();
   } else if (event.key === 'Escape') {
+    event.target.value = currentUrl;
     event.target.blur();
   }
 };

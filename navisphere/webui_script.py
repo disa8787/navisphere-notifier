@@ -362,38 +362,130 @@ SCRIPT = r"""(function () {
   // чтобы «5 мин назад» не застывало. Меньше работы — окно отзывчивее.
   let loadsSign = "";
   let loadsDrawnAt = 0;
+  let requestId = 0;
+  let loadingCards = false;
+  let statsSign = "";
+  let loadedRoute = "";
+  let hotOnly = false;
+  let starredOnly = false;
+  const starKey = "109-starred-loads";
+  const stars = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem(starKey) || "[]");
+    if (Array.isArray(saved)) saved.slice(-500).forEach(key => stars.add(key));
+  } catch (e) {}
+  const loadKey = item => JSON.stringify([item.slug || item.board, item.load_id || item.at]);
+  function toggleStar(item, button) {
+    const id = loadKey(item);
+    if (stars.has(id)) stars.delete(id);
+    else stars.add(id);
+    if (stars.size > 500) stars.delete(stars.values().next().value);
+    try { localStorage.setItem(starKey, JSON.stringify([...stars])); }
+    catch (e) { toast("Отметка доступна до закрытия окна", true); }
+    button.textContent = stars.has(id) ? "★" : "☆";
+    button.setAttribute("aria-pressed", String(stars.has(id)));
+    if (starredOnly || current !== "loads") drawFeed();
+  }
+  function copyLoad(item) {
+    const summary = [item.board, item.load_id && "#" + item.load_id,
+      [item.origin, item.destination].filter(Boolean).join(" → "),
+      [item.pickup, item.delivery].filter(Boolean).join(" → "),
+      item.rate, item.miles && item.miles + " mi", ...extras(item)].filter(Boolean).join(" · ");
+    return copyText(summary, "Данные рейса скопированы");
+  }
+  let byRpm = false;
+  const PAGE_SIZE = 40;
+  let visibleCount = PAGE_SIZE;
+  const searchText = new WeakMap();
+
+  async function loadCards(id) {
+    const lane = feedRoute;
+    if (lane !== loadedRoute && loadsView) {
+      loadsSign = "";
+      loadsView.title.textContent = "Загрузка грузов…";
+      loadsView.list.replaceChildren(skeleton());
+    }
+    let data;
+    try {
+      data = await (lane ? ask("/api/loads", { lane }) : ask("/api/loads"));
+    } catch (error) {
+      if (id !== requestId) return;
+      feedRoute = loadedRoute;
+      if (loadsView) drawLoads();
+      throw error;
+    }
+    if (id !== requestId) return;
+    if (lane !== loadedRoute) visibleCount = PAGE_SIZE;
+    loadedRoute = lane;
+    const next = data.loads || [];
+    const sign = JSON.stringify([lane, next]);
+    if (sign !== loadsSign || Date.now() - loadsDrawnAt >= 60000 || !loadsView) {
+      if (sign !== loadsSign) feed = next;
+      loadsSign = sign;
+      loadsDrawnAt = Date.now();
+      drawLoads();
+    }
+  }
+  // Вспомогательные запросы не задерживают показ карточек и смену маршрута.
   loaders.loads = async () => {
-    const [data, numbers, known] = await Promise.all([
-      feedRoute ? ask("/api/loads", { lane: feedRoute }) : ask("/api/loads"),
-      ask("/api/stats").catch(() => null),
-      routeNames.length ? null : ask("/api/routes").catch(() => null)]);
-    feed = data.loads || [];
-    if (numbers) stats = numbers;
-    if (known) routeNames = (known.routes || []).map((route) => route.name);
-    const sign = JSON.stringify([feedRoute, feed.length, feed.length ? feed[0].at : 0, stats]);
-    if (sign === loadsSign && Date.now() - loadsDrawnAt < 60000 &&
-        $("tab-loads").childElementCount) return;
-    loadsSign = sign;
-    loadsDrawnAt = Date.now();
-    drawLoads();
+    const id = ++requestId;
+    loadingCards = true;
+    const cards = loadCards(id);
+    ask("/api/stats").then((numbers) => {
+      if (id !== requestId) return;
+      const sign = JSON.stringify(numbers);
+      if (sign === statsSign) return;
+      statsSign = sign;
+      stats = numbers;
+      if ($("hero")) $("hero").replaceWith(hero());
+      if (statsBox) statsBox.update(stats);
+    }).catch(() => {});
+    if (routeNames === null) ask("/api/routes").then((known) => {
+      if (id !== requestId) return;
+      routeNames = (known.routes || []).map((route) => route.name);
+      if (loadsView && loadedRoute === feedRoute) drawControls();
+    }).catch(() => {});
+    try { await cards; } finally { if (id === requestId) loadingCards = false; }
   };
+  function selectRoute(name) {
+    feedRoute = name;
+    loadsSign = "";
+    loaders.loads().catch((error) => toast(error.message, true));
+  }
+  function resetFeed() {
+    starredOnly = hotOnly = byRpm = false;
+    feedFilter = feedQuery = "";
+    loadsView.search.value = "";
+    visibleCount = PAGE_SIZE;
+    if (feedRoute || loadedRoute || loadingCards) selectRoute("");
+    else drawLoads();
+  }
   // Вкладка: слева (на широком экране) лента с поиском, справа карточка бота и статистика.
   function loadsSkeleton() {
     const search = h("input", { class: "in", type: "search", id: "feed-search",
       placeholder: "Поиск: город, номер груза, оборудование", "aria-label": "Поиск по грузам",
       autocomplete: "off", spellcheck: "false",
-      oninput: (event) => { feedQuery = event.target.value; drawFeed(); },
+      oninput: (event) => { feedQuery = event.target.value; visibleCount = PAGE_SIZE; drawFeed(); },
       onkeydown: (event) => {
         if (event.key !== "Escape" || !event.target.value) return;
         event.stopPropagation();
         event.target.value = "";
         feedQuery = "";
+        visibleCount = PAGE_SIZE;
         drawFeed();
       } });
     const view = { search, info: h("div", { class: "loads-info" }), title: h("div", { class: "title" }),
                    controls: h("div", { class: "feed-controls" }), list: h("div", { class: "card feed" }) };
+    const refresh = h("button", { type: "button", class: "btn", text: "↻ Обновить",
+      title: "Обновить ленту и состояние бота", onclick: async () => {
+        refresh.disabled = true;
+        refresh.textContent = "Обновляю…";
+        try { await Promise.all([refreshState(), loaders.loads()]); toast("Лента обновлена"); }
+        catch (error) { toast(error.message, true); }
+        finally { refresh.disabled = false; refresh.textContent = "↻ Обновить"; }
+      } });
     view.root = h("div", { class: "loads-view" }, view.info,
-      h("div", { class: "loads-feed" }, view.title,
+      h("div", { class: "loads-feed" }, h("div", { class: "feed-heading" }, view.title, refresh),
         h("div", { class: "feed-bar" },
           h("label", { class: "search-box", title: "Поиск по ленте · Ctrl+F" }, svg(ICON_SEARCH), search),
           view.controls),
@@ -405,50 +497,77 @@ SCRIPT = r"""(function () {
       loadsView = loadsSkeleton();
       fill("tab-loads", loadsView.root);
     }
-    const boards = [...new Set(feed.map((item) => item.board).filter(Boolean))];
-    if (feedFilter && !boards.includes(feedFilter)) feedFilter = "";
-    const chips = boards.length > 1 ? h("div", { class: "chips" },
-      [["", "Все"], ...boards.map((board) => [board, short(board)])].map(([value, label]) =>
-        h("button", { type: "button", class: "chip" + (feedFilter === value ? " on" : ""),
-                      text: label, onclick: () => { feedFilter = value; drawLoads(); } }))) : null;
-    const names = [...new Set([...routeNames, ...feed.map((item) => item.lane).filter(Boolean),
-                               feedRoute].filter(Boolean))];
-    const pickRoute = names.length ? h("select", { class: "in route-pick", "aria-label": "Маршрут",
-      onchange: (event) => { feedRoute = event.target.value; loadsSign = ""; loaders.loads().catch(() => {}); } },
-      h("option", { value: "", text: "Все маршруты", selected: !feedRoute }),
-      names.map((name) => h("option", { value: name, text: name, selected: name === feedRoute }))) : null;
+    drawControls();
     if (!statsBox && window.NavisphereStats) statsBox = window.NavisphereStats({ h, ago });
     loadsView.info.replaceChildren(...[hero(), statsBox ? statsBox.node : null].filter(Boolean));
     if (statsBox) statsBox.update(stats);
-    loadsView.controls.replaceChildren(...[pickRoute, chips].filter(Boolean));
     drawFeed();
     markSeen();
     updateBadge();
     if (wantSearch) focusSearch();
   }
+  function drawControls() {
+    const boards = [...new Set(feed.map((item) => item.board).filter(Boolean))];
+    if (feedFilter && !boards.includes(feedFilter)) feedFilter = "";
+    const chips = boards.length > 1 ? h("div", { class: "chips" },
+      [["", "Все"], ...boards.map((board) => [board, short(board)])].map(([value, label]) =>
+        h("button", { type: "button", class: "chip" + (feedFilter === value ? " on" : ""),
+                      text: label, onclick: () => { feedFilter = value; visibleCount = PAGE_SIZE; drawLoads(); } }))) : null;
+    const names = [...new Set([...(routeNames || []), ...feed.map((item) => item.lane).filter(Boolean),
+                               feedRoute].filter(Boolean))];
+    const pickRoute = names.length ? h("select", { class: "in route-pick", "aria-label": "Маршрут",
+      onchange: (event) => selectRoute(event.target.value) },
+      h("option", { value: "", text: "Все маршруты", selected: !feedRoute }),
+      names.map((name) => h("option", { value: name, text: name, selected: name === feedRoute }))) : null;
+    const toggle = (label, on, action) => h("button", { type: "button",
+      class: "chip" + (on ? " on" : ""), "aria-pressed": String(on), text: label,
+      onclick: () => { action(); visibleCount = PAGE_SIZE; drawControls(); drawFeed(); } });
+    const tools = h("div", { class: "chips" },
+      toggle("★ Избранное", starredOnly, () => { starredOnly = !starredOnly; }),
+      toggle("Только высокая ставка", hotOnly, () => { hotOnly = !hotOnly; }),
+      toggle("Сначала выше $/mi", byRpm, () => { byRpm = !byRpm; }),
+      h("button", { type: "button", class: "chip", text: "Сбросить всё", onclick: resetFeed }));
+    loadsView.controls.replaceChildren(...[pickRoute, chips, tools].filter(Boolean));
+  }
   // Что искать в грузе: города, номер, маршрут, оборудование, биржа, ставка, груз.
   const haystack = (item) => [item.origin, item.destination, item.load_id, item.lane, item.equipment,
-    item.board, short(item.board), item.booking, item.rate, item.commodity, item.pickup]
+    item.board, short(item.board), item.booking, item.rate, item.commodity, item.pickup,
+    item.delivery, item.weight, item.note, item.miles, item.rpm]
     .filter(Boolean).join(" ").toLowerCase();
   function drawFeed() {
-    if (!loadsView) return;
+    if (!loadsView || loadedRoute !== feedRoute) return;
     const query = feedQuery.trim().toLowerCase();
     const words = query.split(/\s+/).filter(Boolean);
-    const shown = feed.filter((item) => (!feedFilter || item.board === feedFilter) &&
-      (!words.length || words.every((word) => haystack(item).includes(word))));
+    const shown = feed.filter((item) => {
+      if (starredOnly && !stars.has(loadKey(item))) return false;
+      if ((hotOnly && !item.hot) || (feedFilter && item.board !== feedFilter)) return false;
+      if (!words.length) return true;
+      if (!searchText.has(item)) searchText.set(item, haystack(item));
+      const text = searchText.get(item);
+      return words.every((word) => text.includes(word));
+    });
+    if (byRpm) shown.sort((a, b) => (Number(b.rpm) || 0) - (Number(a.rpm) || 0));
     const now = Date.now() / 1000;
     loadsView.title.textContent = (feedRoute ? "Грузы по маршруту" : "Последние присланные") +
-      (words.length ? " · найдено " + shown.length : "");
+      " · " + Math.min(visibleCount, shown.length) + " из " + shown.length;
     loadsView.list.replaceChildren(...(shown.length
-      ? shown.slice(0, 120).map((item) => loadCard(item, now, !feedRoute))
+      ? shown.slice(0, visibleCount).map((item) => loadCard(item, now, !feedRoute))
       : [h("div", { class: "empty" },
           h("div", { text: words.length ? "Ничего не нашлось по «" + feedQuery.trim() + "»"
+            : starredOnly ? "Среди этих грузов нет избранных. Нажмите ☆ в карточке рейса."
+            : hotOnly ? "Нет грузов с высокой ставкой"
             : feed.length ? "По этой бирже грузов нет"
             : feedRoute ? "По этому маршруту бот ещё ничего не присылал"
             : "Здесь появятся грузы, которые бот прислал в Telegram" }),
           words.length ? h("button", { type: "button", class: "btn", text: "Сбросить поиск",
             style: "margin-top:12px", onclick: () => {
-              loadsView.search.value = ""; feedQuery = ""; drawFeed(); loadsView.search.focus(); } }) : null)]));
+              loadsView.search.value = ""; feedQuery = ""; visibleCount = PAGE_SIZE;
+              drawFeed(); loadsView.search.focus(); } }) : null)]));
+    if (shown.length > visibleCount) {
+      loadsView.list.append(h("button", { type: "button", class: "btn", style: "width:100%",
+        text: "Показать ещё " + Math.min(PAGE_SIZE, shown.length - visibleCount),
+        onclick: () => { visibleCount += PAGE_SIZE; drawFeed(); } }));
+    }
   }
   // Номер груза — в буфер: им бронируют по телефону и пишут в G-chat.
   async function copyText(text, done) {
@@ -476,6 +595,9 @@ SCRIPT = r"""(function () {
     const facts = extras(item);
     return h("div", { class: "load" + (item.hot ? " hot" : "") + (age < FRESH_SECONDS ? " fresh" : "") },
       h("div", { class: "head" },
+        h("button", { class: "star", type: "button", "aria-label": "В избранное " + (item.load_id || ""),
+          title: "Отметить груз в ленте", "aria-pressed": String(stars.has(loadKey(item))),
+          text: stars.has(loadKey(item)) ? "★" : "☆", onclick: e => toggleStar(item, e.currentTarget) }),
         h("span", { class: "tag", style: "background:" + tone(item.board), text: short(item.board) }),
         age < FRESH_SECONDS ? h("span", { class: "pill new", text: "новый" }) : null,
         item.hot ? h("span", { class: "pill hot", text: "🔥 высокая ставка" }) : null,
@@ -492,13 +614,15 @@ SCRIPT = r"""(function () {
           h("b", { class: "num", text: item.rate || "—" }),
           rpm ? h("span", { class: "num rpm", text: "$" + rpm.toFixed(2) + "/mi" }) : null,
           item.miles ? h("span", { class: "num", text: item.miles + " mi" }) : null)),
-      item.url || item.load_id ? h("div", { class: "acts" },
+      h("div", { class: "acts" },
+        h("button", { type: "button", class: "act", text: "Копировать рейс",
+          onclick: () => copyLoad(item) }),
         item.url ? h("a", { class: "act primary", href: item.url, target: "_blank", rel: "noopener",
                             text: "Открыть груз ↗" }) : null,
         item.load_id ? h("button", { type: "button", class: "act", title: "Скопировать номер груза",
           "aria-label": "Скопировать номер " + item.load_id,
           onclick: () => copyText(String(item.load_id), "Номер " + item.load_id + " скопирован") },
-          svg(ICON_COPY), h("span", { class: "num", text: "№ " + item.load_id })) : null) : null);
+          svg(ICON_COPY), h("span", { class: "num", text: "№ " + item.load_id })) : null));
   }
   // Карточка бота: видно, что он делает прямо сейчас.
   const ICON_SEARCH = '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>';
@@ -587,14 +711,14 @@ SCRIPT = r"""(function () {
   // ------------------------------------------------------------------ маршруты
   // Вкладка целиком — `webui_routes.py` (список, карточка маршрута, новый маршрут на карте).
   let routesTab = null;
-  let routeNames = [];
+  let routeNames = null;
   loaders.routes = async () => {
     if (!routesTab) {
       routesTab = window.NavisphereRoutes({ h, svg, ask, act, toast, haptic, agree, fill, ago, loadCard,
                                             openLoads: (name) => { feedRoute = name; show("loads"); } });
     }
     await routesTab.load();
-    routeNames = [];      // во вкладке «Грузы» список маршрутов возьмётся свежий
+    routeNames = null;      // во вкладке «Грузы» список маршрутов возьмётся свежий
   };
 
   // ------------------------------------------------------------------ биржи
@@ -1230,7 +1354,7 @@ SCRIPT = r"""(function () {
   setInterval(() => {
     if (document.hidden) return;
     refreshState().catch(() => {});
-    if (current === "loads") loaders.loads().catch(() => {});
+    if (current === "loads" && !loadingCards) loaders.loads().catch(() => {});
   }, 10000);
 })();
 """

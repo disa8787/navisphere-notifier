@@ -81,6 +81,9 @@ class Api:
     # со встроенным браузером — её движок (`app.engine_control`).
     bot: Any = field(default=None, repr=False, compare=False)
 
+    _feed: loads_feed.Snapshot = field(default_factory=lambda: loads_feed.Snapshot(STATS_FEED_LIMIT),
+                                       init=False, repr=False, compare=False)
+
     def handle(self, method: str, path: str, *, key: str = "",
                body: Mapping[str, Any] | None = None, init_data: str = "") -> Answer:
         """Разбирает запрос меню и делает, что просят."""
@@ -132,7 +135,7 @@ class Api:
             if route[0] == "POST" and route[1].startswith("/api/route/"):
                 return self._change_route(route[1].rsplit("/", 1)[-1], data)
             if route == ("GET", "/api/loads"):
-                return Answer(200, {"loads": loads_feed.read(self._feed_path)})
+                return Answer(200, {"loads": self._recent()})
             if route == ("POST", "/api/loads"):
                 return Answer(200, self._loads_of(data))
             if route == ("GET", "/api/stats"):
@@ -167,22 +170,28 @@ class Api:
     def _routes(self) -> dict:
         """Маршруты для окна — и сколько грузов по каждому прислано (всего и сегодня)."""
         overview = route_ops.overview(self.search_path, self.routes_path)
-        counts = loads_feed.lane_counts(loads_feed.read(self._feed_path, limit=STATS_FEED_LIMIT),
+        counts = loads_feed.lane_counts(self._feed.get(self._feed_path),
                                         since=_midnight())
         return {**overview, "counts": counts}
+
+    def _recent(self, lane: str = "") -> list[dict]:
+        entries = self._feed.get(self._feed_path)
+        if lane:
+            entries = [item for item in entries[:loads_feed.KEEP_LINES] if item.get("lane") == lane]
+        return [item.copy() for item in entries[:200]]
 
     def _loads_of(self, data: Mapping[str, Any]) -> dict:
         """Грузы одного маршрута ({lane}); без маршрута — вся лента."""
         lane = str(data.get("lane") or "").strip()
         if not lane:
-            return {"loads": loads_feed.read(self._feed_path), "lane": ""}
-        return {"loads": loads_feed.of_lane(self._feed_path, lane), "lane": lane}
+            return {"loads": self._recent(), "lane": ""}
+        return {"loads": self._recent(lane), "lane": lane}
 
     def _stats(self) -> dict:
         """Статистика по биржам и направлениям; «сегодня» — с полуночи по часам компьютера."""
         return board_stats.overview(route_ops.read_config(self.search_path),
                                     load_status(self.status_path),
-                                    loads_feed.read(self._feed_path, limit=STATS_FEED_LIMIT),
+                                    self._feed.get(self._feed_path),
                                     today_start=_midnight())
 
     def _change_route(self, action: str, data: Mapping[str, Any]) -> Answer:
@@ -267,8 +276,7 @@ class Api:
             "now": time.time(),
             "admin": self.admin,
             # Когда пришли последние грузы: по ним меню рисует «новые» у раздела «Грузы».
-            "feed_at": [item.get("at") for item in loads_feed.read(self._feed_path,
-                                                                   limit=FEED_AT_LIMIT)
+            "feed_at": [item.get("at") for item in self._feed.get(self._feed_path)[:FEED_AT_LIMIT]
                         if isinstance(item.get("at"), (int, float))],
         }
 

@@ -1,0 +1,145 @@
+{
+ "offerUUID": "be61f21d-ac7b-4fb6-a5c3-057994851a88",
+ "offerStatus": "ACTIVE",
+ "totalPrice": {
+  "cents": 267000,
+  "currencyCode": "USD"
+ },
+ "formattedOfferMeasurements": {
+  "offerPrice": "$2670",
+  "totalDistance": "902mi",
+  "ratePerDistance": "$2.96/mi",
+  "maxWeight": "6506 lb",
+  "deadheadBetweenJobs": [],
+  "bundleId": null,
+  "totalDeadheadBetweenJobs": null
+ },
+ "isBiddable": true,
+ "offerType": "ON_DEMAND",
+ "segments": [
+  {
+   "jobUUID": "210a253c-33b4-427c-91b6-5d71bc578490",
+   "jobID": "1159279176",
+   "totalDistance": {
+    "distance": 902.27099609375,
+    "unit": "MILES",
+    "method": "TRUCK_ROUTE",
+    "source": null
+   },
+   "weight": {
+    "weight": 6506,
+    "scale": "POUNDS"
+   },
+   "trailerType": "Van",
+   "mode": "FTL",
+   "formattedMeasurements": {
+    "price": "$2670",
+    "distance": "902mi",
+    "weight": "6506 lb",
+    "preCoolTemp": null,
+    "minTemp": null,
+    "maxTemp": null,
+    "ratePerDistance": "$2.96/mi",
+    "deadHead": "176mi",
+    "specialAttention": null,
+    "dropOffDeadhead": "223mi"
+   },
+   "waypoints": [
+    {
+     "locationText": "De Witt, IA",
+     "appointStartTime": {
+      "option": "DATE_AND_TIME",
+      "epoch": "2026-10-15T16:00:00.000Z",
+      "timeWindow": null,
+      "timeZone": "America/Chicago"
+     },
+     "appointEndTime": {
+      "option": "DATE_AND_TIME",
+      "epoch": "2026-10-15T16:00:00.000Z",
+      "timeWindow": null,
+      "timeZone": "America/Chicago"
+     },
+     "businessFacility": {
+      "pickupType": "APPOINTMENT",
+      "business": {
+       "name": "Custom-Pak, Inc."
+      },
+      "facilityProfile": {
+       "name": "Custom-Pak, Inc.",
+       "city": "De Witt",
+       "state": "IA"
+      }
+     },
+     "tasks": [
+      {
+       "type": "PURCHASE_ORDER_PICKUP",
+       "purchaseOrderTaskV2": {
+        "purchaseOrder": {
+         "items": [
+          {
+           "name": "AUTO PARTS",
+           "quantity": 1912
+          }
+         ],
+         "packaging": "PIECE",
+         "packageCount": 1912,
+         "weight": {
+          "weight": 6506,
+          "scale": "POUNDS"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "locationText": "Terrell, TX",
+     "appointStartTime": {
+      "option": "DATE_AND_TIME",
+      "epoch": "2026-10-17T13:30:00.000Z",
+      "timeWindow": null,
+      "timeZone": "America/Chicago"
+     },
+     "appointEndTime": {
+      "option": "DATE_AND_TIME",
+      "epoch": "2026-10-17T13:30:00.000Z",
+      "timeWindow": null,
+      "timeZone": "America/Chicago"
+     },
+     "businessFacility": {
+      "pickupType": "APPOINTMENT",
+      "business": {
+       "name": "AutoZone"
+      },
+      "facilityProfile": {
+       "name": "AutoZone",
+       "city": "Terrell",
+       "state": "TX"
+      }
+     },
+     "tasks": [
+      {
+       "type": "PURCHASE_ORDER_DROPOFF",
+       "purchaseOrderTaskV2": {
+        "purchaseOrder": {
+         "items": [
+          {
+           "name": "AUTO PARTS",
+           "quantity": 1912
+          }
+         ],
+         "packaging": "PIECE",
+         "packageCount": 1912,
+         "weight": {
+          "weight": 6506,
+          "scale": "POUNDS"
+         }
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

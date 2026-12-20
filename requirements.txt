@@ -1,0 +1,9 @@
+playwright>=1.44
+requests>=2.31
+python-dotenv>=1.0
+psutil>=5.9
+websockets>=12
+tzdata
+# Встроенный браузер программы: WebView2 (движок Edge, уже есть в Windows).
+pywebview>=6.2,<7
+pythonnet>=3.2,<4

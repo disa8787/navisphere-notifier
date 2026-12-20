@@ -1,0 +1,31 @@
+[Unit]
+Description=Navisphere Carrier load notifier (Telegram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=REPLACE_ME
+WorkingDirectory=/opt/navisphere-notifier
+EnvironmentFile=/opt/navisphere-notifier/.env
+ExecStart=/opt/navisphere-notifier/.venv/bin/python -m navisphere run
+
+Restart=on-failure
+RestartSec=300
+# Код 3 = нужен ручной вход (MFA/капча/протухшая сессия). Перезапуск не поможет:
+# сервис останавливается, а сигнал об этом уже ушёл в Telegram.
+RestartPreventExitStatus=3
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=navisphere-notifier
+
+# Песочница: сервису нужен только свой каталог.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/opt/navisphere-notifier
+
+[Install]
+WantedBy=multi-user.target

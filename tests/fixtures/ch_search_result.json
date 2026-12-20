@@ -1,0 +1,380 @@
+[
+ {
+  "deadheadDistance": 17.8207338687,
+  "destinationDeadheadDistance": 233.67128696959998,
+  "haversineDistance": 14.7,
+  "destinationHaversineDistance": 199.4,
+  "number": 571619310,
+  "measurementType": 0,
+  "stops": [
+   {
+    "stopNumber": 0,
+    "sequenceNumber": 0,
+    "stopType": 0,
+    "driverWork": false,
+    "arriveByStartDateTime": "2026-10-16T15:00:00",
+    "arriveByEndDateTime": "2026-10-16T15:00:00",
+    "heavyWeight": null,
+    "warehouse": {
+     "code": "W8660426",
+     "name": "Steris",
+     "address": {
+      "city": "Grand Prairie",
+      "county": null,
+      "stateProvinceCode": "TX",
+      "countryCode": "US",
+      "geolocation": {
+       "latitude": 32.7993011,
+       "longitude": -97.047401
+      },
+      "zipCode": null
+     },
+     "warehouseHoursStart": "0001-01-01T06:00:00",
+     "warehouseHoursEnd": "0001-01-01T23:59:00"
+    },
+    "appointmentType": 2
+   },
+   {
+    "stopNumber": 1,
+    "sequenceNumber": 1,
+    "stopType": 1,
+    "driverWork": false,
+    "arriveByStartDateTime": "2026-10-19T19:30:00",
+    "arriveByEndDateTime": "2026-10-19T19:30:00",
+    "heavyWeight": null,
+    "warehouse": {
+     "code": "W76814723",
+     "name": "Stryker US CDC Warehouse II",
+     "address": {
+      "city": "MOORESVILLE",
+      "county": null,
+      "stateProvinceCode": "IN",
+      "countryCode": "US",
+      "geolocation": {
+       "latitude": 39.62186,
+       "longitude": -86.47576
+      },
+      "zipCode": null
+     },
+     "warehouseHoursStart": "0001-01-01T06:00:00",
+     "warehouseHoursEnd": "0001-01-01T18:00:00"
+    },
+    "appointmentType": 2
+   }
+  ],
+  "originCity": "Grand Prairie",
+  "originStateProvinceCode": "TX",
+  "originCountryCode": "US",
+  "originLatitude": 32.7993011,
+  "originLongitude": -97.047401,
+  "destinationCity": "MOORESVILLE",
+  "destinationStateProvinceCode": "IN",
+  "destinationCountryCode": "US",
+  "destinationLatitude": 39.62186,
+  "destinationLongitude": -86.47576,
+  "destinationPostalCode": "46158",
+  "hasWork": false,
+  "weight": 25200.0,
+  "stopCount": 2,
+  "distance": 867,
+  "readyDateTime": "2026-10-16T00:00:00",
+  "deliverByDateTime": "2026-10-19T00:00:00",
+  "pickupDateRange": {
+   "startDateTime": "2026-10-16T15:00:00",
+   "endDateTime": "2026-10-16T15:00:00"
+  },
+  "dropoffDateRange": {
+   "startDateTime": "2026-10-19T19:30:00",
+   "endDateTime": "2026-10-19T19:30:00"
+  },
+  "equipmentCode": "V",
+  "equipmentLength": 53.0,
+  "equipmentWidth": 0.0,
+  "equipmentHeight": 0.0,
+  "equipment": {
+   "code": "V",
+   "dimension": {
+    "length": 53.0,
+    "width": 0.0,
+    "height": 0.0
+   }
+  },
+  "specializedEquipmentCode": "V",
+  "isTankerEndorsementRequired": false,
+  "isRegulatedByStf": false,
+  "isHazMat": false,
+  "maxWeight": 25200.0,
+  "binRateCost": null,
+  "reeferTemperature": null,
+  "reeferSetting": 0,
+  "maxTemp": null,
+  "minTemp": null,
+  "isNotOfferable": true,
+  "carrierOffers": [],
+  "activityDate": "2026-10-16T00:00:00",
+  "bookingContactPhoneNumber": "855-222-2931",
+  "hasDropTrailer": false,
+  "isTeamFlag": false,
+  "carrierTier": "Base",
+  "isWebExclusive": true,
+  "isDeSpir": false,
+  "hasOverDimensionalItems": false,
+  "isHeavyHaul": false,
+  "isCtpatCertificationRequired": false,
+  "isPartial": false,
+  "isPowerOnly": false,
+  "rating": "S"
+ },
+ {
+  "deadheadDistance": 24.024191247199997,
+  "destinationDeadheadDistance": 233.67128696959998,
+  "haversineDistance": 21.1,
+  "destinationHaversineDistance": 199.4,
+  "number": 571771813,
+  "measurementType": 0,
+  "stops": [
+   {
+    "stopNumber": 0,
+    "sequenceNumber": 1,
+    "stopType": 0,
+    "driverWork": false,
+    "arriveByStartDateTime": "2026-10-19T09:00:00",
+    "arriveByEndDateTime": "2026-10-19T16:00:00",
+    "heavyWeight": null,
+    "warehouse": {
+     "code": "W73088366",
+     "name": "Stryker Communications",
+     "address": {
+      "city": "Flower Mound",
+      "county": null,
+      "stateProvinceCode": "TX",
+      "countryCode": "US",
+      "geolocation": {
+       "latitude": 32.9940986,
+       "longitude": -97.0531
+      },
+      "zipCode": null
+     },
+     "warehouseHoursStart": "0001-01-01T09:00:00",
+     "warehouseHoursEnd": "0001-01-01T16:00:00"
+    },
+    "appointmentType": 2
+   },
+   {
+    "stopNumber": 1,
+    "sequenceNumber": 0,
+    "stopType": 1,
+    "driverWork": false,
+    "arriveByStartDateTime": "2026-10-21T14:30:00",
+    "arriveByEndDateTime": "2026-10-21T14:30:00",
+    "heavyWeight": null,
+    "warehouse": {
+     "code": "W76814723",
+     "name": "Stryker US CDC Warehouse II",
+     "address": {
+      "city": "MOORESVILLE",
+      "county": null,
+      "stateProvinceCode": "IN",
+      "countryCode": "US",
+      "geolocation": {
+       "latitude": 39.62186,
+       "longitude": -86.47576
+      },
+      "zipCode": null
+     },
+     "warehouseHoursStart": "0001-01-01T06:00:00",
+     "warehouseHoursEnd": "0001-01-01T18:00:00"
+    },
+    "appointmentType": 2
+   }
+  ],
+  "originCity": "Flower Mound",
+  "originStateProvinceCode": "TX",
+  "originCountryCode": "US",
+  "originLatitude": 32.9940986,
+  "originLongitude": -97.0531,
+  "destinationCity": "MOORESVILLE",
+  "destinationStateProvinceCode": "IN",
+  "destinationCountryCode": "US",
+  "destinationLatitude": 39.62186,
+  "destinationLongitude": -86.47576,
+  "destinationPostalCode": "46158",
+  "hasWork": false,
+  "weight": 3270.0,
+  "stopCount": 2,
+  "distance": 855,
+  "readyDateTime": "2026-10-19T00:00:00",
+  "deliverByDateTime": "2026-10-21T00:00:00",
+  "pickupDateRange": {
+   "startDateTime": "2026-10-19T09:00:00",
+   "endDateTime": "2026-10-19T16:00:00"
+  },
+  "dropoffDateRange": {
+   "startDateTime": "2026-10-21T14:30:00",
+   "endDateTime": "2026-10-21T14:30:00"
+  },
+  "equipmentCode": "V",
+  "equipmentLength": 53.0,
+  "equipmentWidth": 0.0,
+  "equipmentHeight": 0.0,
+  "equipment": {
+   "code": "V",
+   "dimension": {
+    "length": 53.0,
+    "width": 0.0,
+    "height": 0.0
+   }
+  },
+  "specializedEquipmentCode": "V",
+  "isTankerEndorsementRequired": false,
+  "isRegulatedByStf": false,
+  "isHazMat": false,
+  "maxWeight": 3270.0,
+  "binRateCost": null,
+  "reeferTemperature": null,
+  "reeferSetting": 0,
+  "maxTemp": null,
+  "minTemp": null,
+  "isNotOfferable": true,
+  "carrierOffers": [],
+  "activityDate": "2026-10-19T00:00:00",
+  "bookingContactPhoneNumber": "855-222-2931",
+  "hasDropTrailer": false,
+  "isTeamFlag": false,
+  "carrierTier": "Base",
+  "isWebExclusive": true,
+  "isDeSpir": false,
+  "hasOverDimensionalItems": false,
+  "isHeavyHaul": false,
+  "isCtpatCertificationRequired": false,
+  "isPartial": false,
+  "isPowerOnly": false,
+  "rating": "S"
+ },
+ {
+  "deadheadDistance": 193.0032385277,
+  "destinationDeadheadDistance": 31.5406055487,
+  "haversineDistance": 181.6,
+  "destinationHaversineDistance": 22.3,
+  "number": 571828319,
+  "measurementType": 0,
+  "stops": [
+   {
+    "stopNumber": 0,
+    "sequenceNumber": 1,
+    "stopType": 0,
+    "driverWork": false,
+    "arriveByStartDateTime": "2026-10-16T07:00:00",
+    "arriveByEndDateTime": "2026-10-16T15:00:00",
+    "heavyWeight": null,
+    "warehouse": {
+     "code": "W56268573",
+     "name": "Hardware Resources-BOS",
+     "address": {
+      "city": "Bossier City",
+      "county": "Bossier Parish",
+      "stateProvinceCode": "LA",
+      "countryCode": "US",
+      "geolocation": {
+       "latitude": 32.5502014,
+       "longitude": -93.685501
+      },
+      "zipCode": null
+     },
+     "warehouseHoursStart": "0001-01-01T07:00:00",
+     "warehouseHoursEnd": "0001-01-01T15:00:00"
+    },
+    "appointmentType": 2
+   },
+   {
+    "stopNumber": 1,
+    "sequenceNumber": 0,
+    "stopType": 1,
+    "driverWork": false,
+    "arriveByStartDateTime": "2026-10-19T08:00:00",
+    "arriveByEndDateTime": "2026-10-19T16:00:00",
+    "heavyWeight": null,
+    "warehouse": {
+     "code": "W77456221",
+     "name": "Hardware Resources-CHI",
+     "address": {
+      "city": "Elgin",
+      "county": "Kane County",
+      "stateProvinceCode": "IL",
+      "countryCode": "US",
+      "geolocation": {
+       "latitude": 42.0802001,
+       "longitude": -88.350097
+      },
+      "zipCode": null
+     },
+     "warehouseHoursStart": "0001-01-01T08:00:00",
+     "warehouseHoursEnd": "0001-01-01T16:00:00"
+    },
+    "appointmentType": 2
+   }
+  ],
+  "originCity": "Bossier City",
+  "originStateProvinceCode": "LA",
+  "originCountryCode": "US",
+  "originLatitude": 32.5502014,
+  "originLongitude": -93.685501,
+  "destinationCity": "Elgin",
+  "destinationStateProvinceCode": "IL",
+  "destinationCountryCode": "US",
+  "destinationLatitude": 42.0802001,
+  "destinationLongitude": -88.350097,
+  "destinationPostalCode": "60124",
+  "hasWork": false,
+  "weight": 9000.0,
+  "stopCount": 2,
+  "distance": 831,
+  "readyDateTime": "2026-10-16T00:00:00",
+  "deliverByDateTime": "2026-10-19T00:00:00",
+  "pickupDateRange": {
+   "startDateTime": "2026-10-16T07:00:00",
+   "endDateTime": "2026-10-16T15:00:00"
+  },
+  "dropoffDateRange": {
+   "startDateTime": "2026-10-19T08:00:00",
+   "endDateTime": "2026-10-19T16:00:00"
+  },
+  "equipmentCode": "V",
+  "equipmentLength": 53.0,
+  "equipmentWidth": 0.0,
+  "equipmentHeight": 0.0,
+  "equipment": {
+   "code": "V",
+   "dimension": {
+    "length": 53.0,
+    "width": 0.0,
+    "height": 0.0
+   }
+  },
+  "specializedEquipmentCode": "V",
+  "isTankerEndorsementRequired": false,
+  "isRegulatedByStf": false,
+  "isHazMat": false,
+  "maxWeight": 9000.0,
+  "binRateCost": null,
+  "reeferTemperature": null,
+  "reeferSetting": 0,
+  "maxTemp": null,
+  "minTemp": null,
+  "isNotOfferable": true,
+  "carrierOffers": [],
+  "activityDate": "2026-10-16T00:00:00",
+  "bookingContactPhoneNumber": "855-222-2931",
+  "hasDropTrailer": false,
+  "isTeamFlag": false,
+  "carrierTier": "Base",
+  "isWebExclusive": true,
+  "isDeSpir": false,
+  "hasOverDimensionalItems": false,
+  "isHeavyHaul": false,
+  "isCtpatCertificationRequired": false,
+  "isPartial": false,
+  "isPowerOnly": false,
+  "rating": "S"
+ }
+]

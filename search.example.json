@@ -1,0 +1,73 @@
+{
+  "_comment": "Заполняется по результатам `python -m navisphere probe`. Пока в полях FILL_ME — бот откажется работать и скажет, чего не хватает.",
+
+  "mode": "dom",
+  "find_loads_url": "FILL_ME — URL страницы Find Loads из адресной строки после применения фильтров",
+
+  "lanes": [
+    {
+      "name": "Dallas, TX",
+      "url": "FILL_ME — URL поиска с фильтрами для этого лейна (если фильтры уходят в query-строку)",
+      "filters": {
+        "origin": "Dallas, TX",
+        "radius_miles": 150,
+        "equipment": ["Van", "Reefer"]
+      }
+    },
+    {
+      "name": "Houston, TX",
+      "url": "FILL_ME",
+      "filters": {
+        "origin": "Houston, TX",
+        "radius_miles": 150,
+        "equipment": ["Van", "Reefer"]
+      }
+    },
+    {
+      "name": "Ohio",
+      "url": "FILL_ME",
+      "filters": {
+        "origin_state": "OH",
+        "radius_miles": 150,
+        "equipment": ["Van", "Reefer"]
+      }
+    }
+  ],
+
+  "dom": {
+    "_comment": "Режим mode=dom: читаем отрендеренную таблицу результатов.",
+    "ready_selector": "FILL_ME — селектор, который появляется, когда выдача готова",
+    "row_selector": "FILL_ME — селектор ОДНОЙ строки груза",
+    "empty_selector": "",
+    "link_selector": "a",
+    "field_selectors": {
+      "load_id": "FILL_ME",
+      "origin": "FILL_ME",
+      "destination": "FILL_ME",
+      "pickup_date": "FILL_ME",
+      "delivery_date": "",
+      "equipment": "",
+      "miles": "",
+      "rate": "",
+      "stops": ""
+    }
+  },
+
+  "api": {
+    "_comment": "Режим mode=api: если поиск ходит за JSON, это надёжнее DOM. url/body берутся из probe/<stamp>/summary.json.",
+    "url": "",
+    "method": "POST",
+    "headers": {},
+    "body": {},
+    "records_path": "",
+    "field_map": {
+      "load_id": "loadNumber",
+      "origin": "origin.city",
+      "destination": "destination.city",
+      "pickup_date": "pickupDate",
+      "equipment": "equipmentType",
+      "miles": "totalMiles",
+      "rate": "offerRate"
+    }
+  }
+}

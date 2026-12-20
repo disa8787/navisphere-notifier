@@ -1,0 +1,54 @@
+# --- Секреты: на GitHub не попадают никогда ---
+.env
+.env.*
+!.env.example
+menu_key.txt
+gchat_key.txt
+storage_state.json
+
+# Папку расширения бот пишет сам при запуске, в ней ключ связи с ботом
+gchat-extension/
+
+# --- Профиль браузера (входы на биржи) ---
+chrome-profile/
+
+# --- Настройки и память этой установки (маршруты, показанные грузы, журналы) ---
+search.json
+search.json.*
+routes.json
+status.json
+menu.json
+autologin.json
+alert_state.json
+pause.json
+quiet_digest.json
+gchat_state.json
+vercel_site.json
+tabs.json
+summary.json
+history.json
+history.jsonl
+api_*.json
+seen_loads.json
+seen_loads.json.*
+recent_loads.jsonl
+*.tmp
+backups/
+logs/
+*.log
+probe/
+
+# --- Сборки ---
+build/
+release/
+*.exe
+*.zip
+
+# --- Служебное ---
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+.claude/
+.ruv-swarm/
